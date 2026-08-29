@@ -1,0 +1,34 @@
+{
+  "name": "brazucas-automation",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Production WhatsApp automation platform for Brazuca's Barber Shop",
+  "workspaces": [
+    "apps/api",
+    "apps/web",
+    "packages/shared"
+  ],
+  "scripts": {
+    "dev": "npm run dev --workspaces --if-present",
+    "dev:api": "npm run dev -w @brazucas/api",
+    "dev:worker": "npm run dev:worker -w @brazucas/api",
+    "dev:web": "npm run dev -w @brazucas/web",
+    "build": "npm run build -w @brazucas/shared && npm run build -w @brazucas/api && npm run build -w @brazucas/web",
+    "start": "npm run start -w @brazucas/api",
+    "lint": "npm run lint --workspaces --if-present",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "test": "npm run test -w @brazucas/api",
+    "test:integration": "npm run test:integration -w @brazucas/api",
+    "qa:visual": "node scripts/visual-qa.mjs",
+    "db:migrate": "npm run db:migrate -w @brazucas/api",
+    "db:seed": "npm run db:seed -w @brazucas/api",
+    "db:seed:dev": "npm run db:seed:dev -w @brazucas/api",
+    "db:studio": "npm run db:studio -w @brazucas/api"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "devDependencies": {
+    "playwright-core": "^1.62.1"
+  }
+}

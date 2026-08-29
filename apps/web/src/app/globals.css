@@ -1,0 +1,59 @@
+@import "tailwindcss";
+
+@theme inline {
+  --font-sans: var(--font-manrope), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-cormorant), ui-serif, Georgia, serif;
+  --color-canvas: #f3efe6;
+  --color-canvas-2: #e8e2d4;
+  --color-surface: #fbf8f2;
+  --color-surface-2: #ffffff;
+  --color-ink: #1c1915;
+  --color-ink-soft: #3f3a33;
+  --color-muted: #7a7368;
+  --color-line: rgba(28, 25, 21, 0.08);
+  --color-line-strong: rgba(28, 25, 21, 0.16);
+  --color-gold: #b08d3e;
+  --color-gold-2: #c9a85c;
+  --color-gold-soft: rgba(176, 141, 62, 0.14);
+  --color-sidebar: #161412;
+  --color-sidebar-text: #d4cdc2;
+  --color-sidebar-dim: #8a8378;
+  --color-ok: #2f6b4f;
+  --color-danger: #9b3a32;
+  --color-warn: #9a6b24;
+}
+
+html,
+body {
+  background: var(--color-canvas);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+}
+
+::selection {
+  background: var(--color-gold-soft);
+  color: var(--color-ink);
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-gold);
+  outline-offset: 2px;
+}
+
+.font-display {
+  font-family: var(--font-display);
+}
+
+.hairline {
+  height: 1px;
+  background: var(--color-line);
+}
+
+.shadow-soft {
+  box-shadow: 0 1px 2px rgba(28, 25, 21, 0.05), 0 10px 30px rgba(28, 25, 21, 0.04);
+}
+
+.scrollbar-thin {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(28, 25, 21, 0.2) transparent;
+}

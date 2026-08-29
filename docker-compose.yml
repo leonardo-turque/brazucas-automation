@@ -1,0 +1,156 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: brazucas
+      POSTGRES_PASSWORD: brazucas
+      POSTGRES_DB: brazucas
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./docker/postgres/init.sql:/docker-entrypoint-initdb.d/init.sql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U brazucas -d brazucas"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    ports:
+      - "5433:5432"
+    command: ["postgres", "-c", "max_connections=100", "-c", "shared_buffers=128MB"]
+    mem_limit: 384m
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--maxmemory", "64mb", "--maxmemory-policy", "allkeys-lru", "--save", ""]
+    ports:
+      - "6380:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    mem_limit: 96m
+
+  rabbitmq:
+    image: rabbitmq:3.13-management-alpine
+    restart: unless-stopped
+    environment:
+      RABBITMQ_DEFAULT_USER: brazucas
+      RABBITMQ_DEFAULT_PASS: brazucas
+    ports:
+      - "5673:5672"
+      - "127.0.0.1:15673:15672"
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 8s
+      retries: 10
+    mem_limit: 256m
+
+  api:
+    build:
+      context: .
+      dockerfile: docker/api/Dockerfile
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DATABASE_URL: postgres://brazucas:brazucas@postgres:5432/brazucas
+      REDIS_URL: redis://redis:6379
+      RABBITMQ_URL: amqp://brazucas:brazucas@rabbitmq:5672
+      QUEUE_DRIVER: rabbitmq
+      WORKER_MODE: external
+      API_URL: http://api:4000
+      APP_URL: http://localhost:3000
+      WEBHOOK_PUBLIC_URL: http://api:4000/webhooks/whatsapp
+      EVOLUTION_API_URL: http://evolution:8080
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    ports:
+      - "4000:4000"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4000/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+    mem_limit: 384m
+
+  worker:
+    build:
+      context: .
+      dockerfile: docker/api/Dockerfile
+    restart: unless-stopped
+    env_file: .env
+    command: ["node", "dist/worker.js"]
+    environment:
+      DATABASE_URL: postgres://brazucas:brazucas@postgres:5432/brazucas
+      REDIS_URL: redis://redis:6379
+      RABBITMQ_URL: amqp://brazucas:brazucas@rabbitmq:5672
+      QUEUE_DRIVER: rabbitmq
+      WORKER_MODE: external
+      EVOLUTION_API_URL: http://evolution:8080
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    mem_limit: 384m
+
+  web:
+    build:
+      context: .
+      dockerfile: docker/web/Dockerfile
+      args:
+        API_INTERNAL_URL: http://api:4000
+    restart: unless-stopped
+    environment:
+      API_INTERNAL_URL: http://api:4000
+    depends_on:
+      - api
+    ports:
+      - "3000:3000"
+    mem_limit: 256m
+
+  evolution:
+    image: evoapicloud/evolution-go:latest
+    restart: unless-stopped
+    profiles: ["whatsapp"]
+    environment:
+      SERVER_PORT: 8080
+      CLIENT_NAME: brazucas
+      GLOBAL_API_KEY: ${EVOLUTION_API_KEY:-change-me-evolution-key}
+      POSTGRES_AUTH_DB: postgresql://brazucas:brazucas@postgres:5432/evogo?sslmode=disable
+      POSTGRES_USERS_DB: postgresql://brazucas:brazucas@postgres:5432/evogo?sslmode=disable
+      DATABASE_SAVE_MESSAGES: "false"
+      CONNECT_ON_STARTUP: "true"
+      WEBHOOK_URL: http://api:4000/webhooks/whatsapp
+      WEBHOOKFILES: "false"
+      WADEBUG: INFO
+      LOGTYPE: json
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "8080:8080"
+    volumes:
+      - evolution_data:/app/dbdata
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8080/ || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 8
+    mem_limit: 512m
+
+volumes:
+  postgres_data:
+  evolution_data:
+  rabbitmq_data:
